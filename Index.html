@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<!--
+  SKILLS INC. BOOKING SYSTEM
+  Admin Dashboard (Index.html)
+  Served via Google Apps Script Web App (default route)
+-->
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS
+       ===================================================================== */
+    :root {
+      --primary-blue:    #3b82f6;
+      --primary-hover:   #2563eb;
+      --bg-color:        #f1f5f9;
+      --sidebar-bg:      #ffffff;
+      --text-main:       #1e293b;
+      --text-muted:      #64748b;
+      --booked-bg:       #fee2e2;
+      --booked-text:     #ef4444;
+      --reserved-bg:     #fef08a;
+      --reserved-text:   #991b1b;
+      --available-bg:    #e0e7ff;
+      --available-text:  #4f46e5;
+      --input-border:    #cbd5e1;
+      --readonly-bg:     #f8fafc;
+    }
+
+    /* =====================================================================
+       BASE LAYOUT
+       ===================================================================== */
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      display: flex;
+      height: 100vh;
+    }
+
+    /* =====================================================================
+       MOBILE HEADER (hamburger bar)
+       ===================================================================== */
+    .mobile-header {
+      display: none;
+      background: var(--sidebar-bg);
+      color: var(--text-main);
+      padding: 15px 20px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      z-index: 20;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .mobile-header .brand   { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; margin: 0; }
+    .mobile-header button   { background: none; border: none; color: var(--primary-blue); font-size: 28px; cursor: pointer; padding: 0; }
+    .close-sidebar          { display: none; position: absolute; top: 15px; right: 15px; background: none; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; }
+
+    /* =====================================================================
+       SIDEBAR
+       ===================================================================== */
+    .sidebar {
+      width: 240px;
+      background-color: var(--sidebar-bg);
+      box-shadow: 4px 0 15px rgba(0,0,0,0.03);
+      padding: 40px 20px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      z-index: 1000;
+      transition: left 0.3s ease;
+    }
+    .sidebar .brand           { font-weight: 800; font-size: 20px; color: #0f172a; letter-spacing: -0.5px; padding: 0 10px 10px; display: block; }
+    .sidebar button           { width: 100%; padding: 14px 15px; background-color: #f8fafc; color: var(--text-main); border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; text-align: left; transition: 0.2s; }
+    .sidebar button:hover     { background-color: #e2e8f0; }
+    .sidebar button.active    { background-color: var(--primary-blue); color: white; box-shadow: 0 4px 6px rgba(59,130,246,0.2); }
+
+    /* =====================================================================
+       MAIN CONTENT AREA
+       ===================================================================== */
+    .main-content {
+      flex-grow: 1;
+      padding: 40px 50px;
+      overflow-y: auto;
+      position: relative;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%);
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .view-section        { display: none; animation: fadeIn 0.3s; }
+    .view-section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .header { font-size: 28px; font-weight: 800; margin-bottom: 30px; letter-spacing: -0.5px; color: #0f172a; }
+
+    /* =====================================================================
+       PRICING CARDS
+       ===================================================================== */
+    .pricing-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 35px; }
+
+    .pricing-card {
+      background: white;
+      padding: 25px 20px;
+      border-radius: 16px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .pricing-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px; }
+    .pkg-reg::before { background: var(--primary-blue); }
+    .pkg-a::before   { background: #8b5cf6; }
+    .pkg-b::before   { background: #14b8a6; }
+    .pkg-c::before   { background: #f59e0b; }
+
+    .pricing-card h4    { margin: 0 0 5px; font-size: 16px; font-weight: 800; color: #0f172a; }
+    .pricing-card .desc { font-size: 11px; color: var(--text-muted); margin-bottom: 15px; min-height: 30px; }
+    .pricing-card .price { font-size: 20px; font-weight: 800; color: #0f172a; margin-bottom: 5px; }
+    .pricing-card .price span { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .pricing-card ul    { margin: 15px 0 0; padding-left: 20px; font-size: 11px; color: var(--text-muted); }
+    .pricing-card ul li { margin-bottom: 5px; }
+
+    /* =====================================================================
+       FORM ELEMENTS
+       ===================================================================== */
+    .filter-section {
+      margin-bottom: 30px;
+      background: white;
+      padding: 20px 25px;
+      border-radius: 12px;
+      display: inline-block;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+      border: 1px solid #e2e8f0;
+    }
+    .form-label,
+    .filter-section span { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; display: block; letter-spacing: 0.5px; }
+
+    .form-control,
+    .filter-section input {
+      width: 100%;
+      padding: 12px 15px;
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+      transition: 0.2s;
+    }
+    .form-control:focus           { border-color: var(--primary-blue); outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+    .form-control[readonly],
+    .form-control:disabled        { background-color: var(--readonly-bg); cursor: not-allowed; font-weight: bold; color: var(--text-muted); }
+
+    select.form-control {
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23131C27%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+      background-repeat: no-repeat;
+      background-position: right 15px top 50%;
+      background-size: 12px auto;
+    }
+
+    .form-card   { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); max-width: 850px; border: 1px solid #e2e8f0; }
+    .form-row    { display: flex; gap: 20px; margin-bottom: 20px; align-items: flex-start; }
+    .form-row .form-group { flex: 1; }
+
+    .batch-block  { background: #f8fafc; border: 1px solid #e2e8f0; padding: 25px; border-radius: 12px; margin-bottom: 20px; position: relative; }
+    .remove-batch-btn {
+      position: absolute; top: 15px; right: 15px;
+      background: var(--booked-bg); color: var(--booked-text);
+      border: none; padding: 6px 12px; border-radius: 6px;
+      font-weight: bold; cursor: pointer; font-size: 12px; transition: 0.2s;
+    }
+    .remove-batch-btn:hover { background: #fecaca; }
+
+    .dynamic-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+    .action-btn  { width: 45px; height: 45px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 18px; transition: 0.2s; flex-shrink: 0; }
+    .action-btn.remove       { background-color: var(--booked-bg); color: var(--booked-text); }
+    .action-btn.remove:hover { background-color: #fecaca; }
+
+    .submit-btn {
+      width: 100%; padding: 16px;
+      background-color: var(--primary-blue); color: white;
+      border: none; border-radius: 8px; font-size: 16px; font-weight: 700;
+      cursor: pointer; margin-top: 10px; transition: 0.2s;
+      box-shadow: 0 4px 6px rgba(59,130,246,0.25);
+    }
+    .submit-btn:hover    { background-color: var(--primary-hover); box-shadow: 0 6px 8px rgba(59,130,246,0.3); transform: translateY(-1px); }
+    .submit-btn:disabled { background-color: var(--text-muted); cursor: not-allowed; box-shadow: none; transform: none; }
+
+    /* =====================================================================
+       SCHEDULE GRID
+       ===================================================================== */
+    .grid-wrapper  { width: 100%; overflow-x: auto; padding-bottom: 10px; }
+    .schedule-grid {
+      display: grid;
+      grid-template-columns: 120px 1fr 1fr 1fr;
+      gap: 10px 20px;
+      background: white;
+      padding: 30px;
+      border-radius: 16px;
+      max-width: 900px;
+      min-width: 600px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
+      border: 1px solid #e2e8f0;
+    }
+    .header-cell { text-align: center; font-weight: 800; color: var(--text-muted); padding-bottom: 15px; border-bottom: 2px solid #f1f5f9; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .time-cell   { text-align: right; padding-right: 15px; font-size: 12px; font-weight: 600; color: var(--text-muted); display: flex; align-items: center; justify-content: flex-end; }
+    .status-btn  { width: 100%; padding: 10px 5px; border: none; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; }
+
+    .booked   { background-color: var(--booked-bg);    color: var(--booked-text);    border: 1px solid #fecaca; }
+    .reserved { background-color: var(--reserved-bg);  color: var(--reserved-text);  border: 1px solid #fde047; }
+    .available{ background-color: var(--available-bg); color: var(--available-text); }
+
+    /* =====================================================================
+       MASTER DATABASE TABLE
+       ===================================================================== */
+    .table-container {
+      background: white; border-radius: 16px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
+      overflow-x: auto; margin-top: 20px; max-height: 70vh; display: block;
+      border: 1px solid #e2e8f0;
+    }
+    .data-table               { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+    .data-table th,
+    .data-table td            { padding: 16px 20px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+    .data-table th            { background-color: #f8fafc; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); }
+    .data-table tr:hover      { background-color: #f8fafc; }
+
+    /* =====================================================================
+       CUSTOM MODAL
+       ===================================================================== */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(15,23,42,0.7); z-index: 9999;
+      align-items: center; justify-content: center;
+      animation: fadeInModal 0.2s ease-out forwards;
+      backdrop-filter: blur(4px);
+    }
+    @keyframes fadeInModal  { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal-card {
+      background: white; padding: 40px; border-radius: 16px;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+      max-width: 450px; width: 90%; text-align: center;
+      transform: translateY(-20px);
+      animation: slideDownModal 0.3s ease-out forwards;
+      border: 1px solid #e2e8f0;
+    }
+    @keyframes slideDownModal { to { transform: translateY(0); } }
+
+    .modal-card h3              { margin-top: 0; color: var(--text-main); font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+    .modal-card.error h3        { color: #dc2626; }
+    .modal-card p               { color: var(--text-muted); font-size: 15px; line-height: 1.6; margin-bottom: 30px; }
+    .modal-btn-group            { display: flex; gap: 15px; justify-content: center; }
+    .modal-card button          { background-color: #f1f5f9; color: var(--text-main); border: none; padding: 14px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; transition: 0.2s; flex: 1; }
+    .modal-card button:hover    { background-color: #e2e8f0; }
+    .modal-card button.primary  { background-color: var(--primary-blue); color: white; box-shadow: 0 4px 6px rgba(59,130,246,0.2); }
+    .modal-card button.primary:hover                  { background-color: var(--primary-hover); transform: translateY(-1px); }
+    .modal-card.error button.primary                  { background-color: #dc2626; box-shadow: 0 4px 6px rgba(220,38,38,0.2); }
+    .modal-card.error button.primary:hover            { background-color: #b91c1c; }
+
+    /* =====================================================================
+       PRINT LAYOUTS
+       ===================================================================== */
+    #receiptContainer,
+    #schedulePrintContainer { display: none; }
+
+    .print-layout { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; justify-content: space-between; gap: 15px; }
+
+    .modern-receipt {
+      background: white; width: 100%; max-width: 500px;
+      padding: 15px 25px; font-family: system-ui, -apple-system, sans-serif;
+      color: #1e293b; font-size: 11px;
+      border: 1px dashed #cbd5e1; border-radius: 8px;
+      box-sizing: border-box; margin-bottom: 5px;
+    }
+    .cut-line { width: 100%; max-width: 500px; border-top: 1px dashed #94a3b8; margin: 10px 0; position: relative; }
+    .cut-line::after { content: '✂️ Cut Here'; position: absolute; left: 50%; transform: translateX(-50%); top: -8px; background: white; padding: 0 10px; font-size: 11px; color: #64748b; }
+
+    .modern-receipt .r-header       { text-align: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 10px; margin-bottom: 10px; }
+    .modern-receipt .r-header h1    { font-size: 16px; margin: 0 0 5px; letter-spacing: 1px; color: #0f172a; }
+    .modern-receipt .r-header p     { margin: 2px 0; color: #64748b; }
+    .modern-receipt .r-row          { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .modern-receipt .r-row span:first-child { color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 9px; }
+    .modern-receipt .r-divider      { border-top: 1px dashed #cbd5e1; margin: 10px 0; }
+    .modern-receipt .batch-list     { background: #f8fafc; padding: 8px; border-radius: 6px; margin-bottom: 5px; }
+    .modern-receipt .batch-item     { border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 5px; }
+    .modern-receipt .batch-item:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+    .modern-receipt .r-total        { font-size: 14px; font-weight: bold; display: flex; justify-content: space-between; margin-top: 10px; color: #0f172a; }
+
+    .modern-waiver { margin-top: 10px; padding-top: 10px; border-top: 2px solid #1e293b; font-size: 9px; text-align: justify; line-height: 1.4; color: #475569; }
+    .modern-waiver h3 { text-align: center; font-size: 10px; margin: 0 0 8px; color: #1e293b; text-transform: uppercase; }
+    .sig-box  { margin-top: 25px; display: flex; justify-content: space-between; }
+    .sig-line { border-top: 1px solid #1e293b; width: 45%; text-align: center; padding-top: 5px; font-weight: bold; font-size: 9px; color: #1e293b; }
+
+    @media print {
+      body { margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      @page { size: legal portrait; margin: 0.3in; }
+      .modern-receipt { border: 1px dashed #cbd5e1; page-break-inside: avoid; margin-bottom: 0; }
+      #receiptContainer, #schedulePrintContainer { width: 100%; display: block; }
+      #printGateGrid { display: grid; grid-template-columns: 120px 1fr 1fr 1fr; border: 2px solid #000; padding: 20px; gap: 10px; }
+      #printGateGrid .status-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      #printGateGrid .status-btn.booked   { background-color: #fee2e2 !important; color: #000 !important; border: 2px solid #ef4444 !important; font-weight: bold; font-size: 16px; }
+      #printGateGrid .status-btn.available { border: 1px solid #cbd5e1; }
+    }
+
+    /* =====================================================================
+       ANALYTICS
+       ===================================================================== */
+    .modern-card { background: white; padding: 25px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+    .modern-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; }
+    .card-blue::before   { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+    .card-green::before  { background: linear-gradient(90deg, #10b981, #34d399); }
+    .card-orange::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .card-title  { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 5px; }
+    .card-value  { font-size: 36px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -1px; }
+    .chart-container { position: relative; height: 280px; width: 100%; margin-top: 15px; }
+
+    /* =====================================================================
+       PENDING QUEUE
+       ===================================================================== */
+    .req-card      { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 25px; margin-bottom: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    .req-header    { display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; padding-bottom: 15px; margin-bottom: 15px; }
+    .req-title     { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0; }
+    .req-tag       { background: #fef08a; color: #991b1b; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+    .req-info      { display: flex; gap: 30px; margin-bottom: 15px; font-size: 13px; color: var(--text-muted); flex-wrap: wrap; }
+    .req-slot-list { background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; border: 1px solid #e2e8f0; }
+    .req-slot-item { padding: 8px 0; border-bottom: 1px dashed #cbd5e1; }
+    .req-slot-item:last-child { border-bottom: none; }
+
+    /* =====================================================================
+       RESPONSIVE
+       ===================================================================== */
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .mobile-header { display: flex; }
+
+      .sidebar { position: fixed; top: 0; left: -280px; height: 100vh; width: 260px; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; border-radius: 0; overflow-y: auto; }
+      .sidebar.open { left: 0; box-shadow: 0 0 0 10000px rgba(15,23,42,0.5); }
+      .close-sidebar { display: block; }
+      .sidebar .brand { margin-top: 20px; }
+
+      .main-content { padding: 20px 15px; }
+      .pricing-grid { grid-template-columns: 1fr 1fr; }
+      .form-row     { flex-direction: column; gap: 0; }
+      .header       { font-size: 24px; }
+      .form-card    { padding: 20px; overflow-x: auto; }
+
+      /* Analytics: force single column */
+      div[style*="display: grid; grid-template-columns: 1fr 1fr 1fr"]   { grid-template-columns: 1fr !important; }
+      div[style*="display: grid; grid-template-columns: 1.5fr 1fr"]     { grid-template-columns: 1fr !important; }
+      div[style*="display: grid; grid-template-columns: 1fr 1fr"]       { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 480px) {
+      .pricing-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================
+       MOBILE HEADER
+       =================================================================== -->
+  <div class="mobile-header">
+    <div class="brand">SKILLS Gym</div>
+    <button onclick="toggleSidebar()">☰</button>
+  </div>
+
+  <!-- ===================================================================
+       CUSTOM MODAL (alert / confirm / reject)
+       =================================================================== -->
+  <div id="customAlert" class="modal-overlay">
+    <div class="modal-card" id="alertCard">
+      <h3 id="alertTitle">Notice</h3>
+      <p id="alertMessage">Message goes here.</p>
+      <div id="rejectInputArea" style="display:none; margin-bottom:20px;">
+        <input type="text" id="rejectReason" class="form-control" placeholder="Enter reason for rejection...">
+      </div>
+      <div class="modal-btn-group">
+        <button id="alertBtnClose" onclick="closeModal()">Close</button>
+        <button id="alertBtnAction" class="primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       PRINT: RECEIPT (2-copy)
+       =================================================================== -->
+  <div id="receiptContainer">
+    <div class="print-layout">
+
+      <!-- Copy 1 -->
+      <div class="modern-receipt">
+        <div class="r-header">
+          <h1>SKILLS INC.</h1>
+          <p>Facility Rental Receipt &amp; Pass</p>
+          <p class="r_currentDate" style="font-size:10px;"></p>
+          <p style="font-weight:bold; margin-top:8px; color:#0f172a;">Booking Ref: <span class="r_bookingID"></span></p>
+        </div>
+        <div class="r-row"><span>Client:</span>       <span class="r_name" style="font-weight:bold;"></span></div>
+        <div class="r-row"><span>Organization:</span> <span class="r_org"></span></div>
+        <div class="r-row"><span>Address:</span>      <span class="r_address"></span></div>
+        <div class="r-row"><span>Email:</span>        <span class="r_email"></span></div>
+        <div class="r-row"><span>ID Provided:</span>  <span><span class="r_idType"></span> - <span class="r_idNumber"></span></span></div>
+        <div class="r-divider"></div>
+        <div class="r-row"><span>Payment Mode:</span> <span class="r_payment"></span></div>
+        <div class="r-row r_transactionRefRow" style="display:none;"><span>Online Ref #:</span> <span class="r_transactionRef" style="font-weight:bold;"></span></div>
+        <div class="r-divider"></div>
+        <div style="font-weight:bold; font-size:10px; color:#64748b; text-transform:uppercase; margin-bottom:5px;">Reserved Slots:</div>
+        <div class="r_batchList batch-list"></div>
+        <div class="r-divider"></div>
+        <div class="r-row"><span>Base Amount (All Slots):</span> <span>PHP <span class="r_base"></span></span></div>
+        <div class="r-row"><span>Add-ons &amp; Charges:</span>  <span class="r_add" style="max-width:60%; text-align:right;"></span></div>
+        <div class="r-total"><span>GRAND TOTAL:</span><span>PHP <span class="r_total"></span></span></div>
+        <div class="modern-waiver">
+          <h3>Waiver of Liability</h3>
+          <p>I, <strong class="w_name"></strong>, residing at <strong class="w_address"></strong>, representing <strong class="w_org"></strong>, voluntarily assume all risks associated with using SKILLS Inc. gymnasium facilities. I release SKILLS Inc. from any liability for personal injury, property damage, or loss incurred. I agree to maintain proper decorum. This waiver binds my family and representatives.</p>
+          <p style="text-transform:uppercase; font-weight:bold; margin-top:10px;">I acknowledge that I have read, understood, and voluntarily signed this agreement.</p>
+          <div class="sig-box">
+            <div class="sig-line">Signature over Printed Name</div>
+            <div class="sig-line" style="width:30%;">Date: <span class="w_date_fill"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cut-line"></div>
+
+      <!-- Copy 2 (identical markup — JS fills both via class selectors) -->
+      <div class="modern-receipt">
+        <div class="r-header">
+          <h1>SKILLS INC.</h1>
+          <p>Facility Rental Receipt &amp; Pass</p>
+          <p class="r_currentDate" style="font-size:10px;"></p>
+          <p style="font-weight:bold; margin-top:8px; color:#0f172a;">Booking Ref: <span class="r_bookingID"></span></p>
+        </div>
+        <div class="r-row"><span>Client:</span>       <span class="r_name" style="font-weight:bold;"></span></div>
+        <div class="r-row"><span>Organization:</span> <span class="r_org"></span></div>
+        <div class="r-row"><span>Address:</span>      <span class="r_address"></span></div>
+        <div class="r-row"><span>Email:</span>        <span class="r_email"></span></div>
+        <div class="r-row"><span>ID Provided:</span>  <span><span class="r_idType"></span> - <span class="r_idNumber"></span></span></div>
+        <div class="r-divider"></div>
+        <div class="r-row"><span>Payment Mode:</span> <span class="r_payment"></span></div>
+        <div class="r-row r_transactionRefRow" style="display:none;"><span>Online Ref #:</span> <span class="r_transactionRef" style="font-weight:bold;"></span></div>
+        <div class="r-divider"></div>
+        <div style="font-weight:bold; font-size:10px; color:#64748b; text-transform:uppercase; margin-bottom:5px;">Reserved Slots:</div>
+        <div class="r_batchList batch-list"></div>
+        <div class="r-divider"></div>
+        <div class="r-row"><span>Base Amount (All Slots):</span> <span>PHP <span class="r_base"></span></span></div>
+        <div class="r-row"><span>Add-ons &amp; Charges:</span>  <span class="r_add" style="max-width:60%; text-align:right;"></span></div>
+        <div class="r-total"><span>GRAND TOTAL:</span><span>PHP <span class="r_total"></span></span></div>
+        <div class="modern-waiver">
+          <h3>Waiver of Liability</h3>
+          <p>I, <strong class="w_name"></strong>, residing at <strong class="w_address"></strong>, representing <strong class="w_org"></strong>, voluntarily assume all risks associated with using SKILLS Inc. gymnasium facilities. I release SKILLS Inc. from any liability for personal injury, property damage, or loss incurred. I agree to maintain proper decorum. This waiver binds my family and representatives.</p>
+          <p style="text-transform:uppercase; font-weight:bold; margin-top:10px;">I acknowledge that I have read, understood, and voluntarily signed this agreement.</p>
+          <div class="sig-box">
+            <div class="sig-line">Signature over Printed Name</div>
+            <div class="sig-line" style="width:30%;">Date: <span class="w_date_fill"></span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       PRINT: GATE SCHEDULE
+       =================================================================== -->
+  <div id="schedulePrintContainer">
+    <div class="print-layout" style="display:block; padding:20px;">
+      <div style="text-align:center; margin-bottom:20px; font-family:system-ui,-apple-system,sans-serif;">
+        <h1 style="margin:0; font-size:24px;">SKILLS INC. — GYMNASIUM SCHEDULE</h1>
+        <p id="printScheduleDate" style="margin:5px 0; font-size:16px; font-weight:bold; color:#475569;"></p>
+      </div>
+      <div class="schedule-grid" id="printGateGrid"></div>
+      <div style="margin-top:30px; font-size:14px; font-family:system-ui,-apple-system,sans-serif; text-align:center; font-weight:bold; color:#475569;">
+        * Verify the short Booking ID (e.g., #1234) against the client's official receipt before granting entry.
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       APP SHELL
+       =================================================================== -->
+  <div id="appContainer" style="display:flex; width:100%;">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+      <div class="brand">SKILLS Admin</div>
+      <button id="navDashboard"    class="active" onclick="switchView('dashboardView', this)">Dashboard</button>
+      <button id="navGateSchedule"             onclick="switchView('gateScheduleView', this)">Gate Schedule</button>
+      <button id="navDataEntry"                onclick="switchView('dataEntryView', this)">Data Entry</button>
+      <button id="navPending"                  onclick="switchView('pendingView', this)" style="display:flex; justify-content:space-between; align-items:center;">
+        Pending Approvals
+        <span id="pendingBadge" style="background:#ef4444; color:white; padding:2px 8px; border-radius:12px; font-size:11px; display:none;">0</span>
+      </button>
+      <button id="navDatabase"                 onclick="switchView('databaseView', this)">Master Database</button>
+      <button id="navAnalytics"                onclick="switchView('analyticsView', this)">Analytics &amp; Reports</button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+      <!-- =================================================================
+           DASHBOARD VIEW — Live Schedule
+           =============================================================== -->
+      <div id="dashboardView" class="view-section active">
+        <div class="header">Live Schedule</div>
+
+        <div class="pricing-grid">
+          <div class="pricing-card pkg-reg">
+            <h4>Regular Games</h4>
+            <div class="desc">Basketball, Volleyball, Badminton, Pickleball</div>
+            <div class="price">PHP 450<span>/hr (Day)</span></div>
+            <div class="price">PHP 550<span>/hr (Night)</span></div>
+            <ul><li>Regular Game</li><li>Max 20 pax</li></ul>
+          </div>
+          <div class="pricing-card pkg-a">
+            <h4>Package A</h4>
+            <div class="desc">Exclusive Full Facility Rental</div>
+            <div class="price">PHP 1,500<span>/hr (Day)</span></div>
+            <div class="price">PHP 2,500<span>/hr (Night)</span></div>
+            <ul><li>Whole Gym (3 Courts)</li><li>Bleachers, Fan, Lights</li></ul>
+          </div>
+          <div class="pricing-card pkg-b">
+            <h4>Package B</h4>
+            <div class="desc">Court 1 + Bleachers Access</div>
+            <div class="price">PHP 600<span>/hr (Day)</span></div>
+            <div class="price">PHP 700<span>/hr (Night)</span></div>
+            <ul><li>Exclusive Bleachers</li><li>Fan, Lights</li><li>Max 80 pax</li></ul>
+          </div>
+          <div class="pricing-card pkg-c">
+            <h4>Package C</h4>
+            <div class="desc">Standard Court + Extra Pax</div>
+            <div class="price">PHP 550<span>/hr (Day)</span></div>
+            <div class="price">PHP 650<span>/hr (Night)</span></div>
+            <ul><li>Fan, Lights</li><li>Max 50 pax</li></ul>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <span>Select Date</span>
+          <input type="date" id="dateFilter" onchange="loadDashboardData()">
+          <span id="loadingMsg" style="color:var(--primary-blue); font-weight:bold; display:none; margin-top:10px;">Loading schedule...</span>
+        </div>
+
+        <div class="grid-wrapper">
+          <div class="schedule-grid" id="grid"></div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           GATE SCHEDULE VIEW — Printable Security Pass
+           =============================================================== -->
+      <div id="gateScheduleView" class="view-section">
+        <div class="header">Gate Schedule (Printable View)</div>
+        <div class="filter-section" style="display:flex; justify-content:space-between; align-items:flex-end; width:100%; max-width:900px; padding:20px 30px; box-sizing:border-box; flex-wrap:wrap; gap:15px;">
+          <div>
+            <span>Select Date to Print</span>
+            <input type="date" id="gateDateFilter" class="form-control" onchange="loadGateScheduleData()" style="max-width:250px; display:inline-block;">
+            <span id="gateLoadingMsg" style="color:var(--primary-blue); font-weight:bold; display:none; margin-left:10px;">Loading data...</span>
+          </div>
+          <button class="submit-btn" style="width:auto; margin:0; padding:12px 25px; box-shadow:none; font-size:14px;" onclick="printGateSchedule()">🖨️ Print Security Pass</button>
+        </div>
+        <div class="grid-wrapper">
+          <div class="schedule-grid" id="gateGrid"></div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           PENDING APPROVALS VIEW
+           =============================================================== -->
+      <div id="pendingView" class="view-section">
+        <div class="header">Pending Online Requests</div>
+        <div style="margin-bottom:30px; display:flex; gap:15px; align-items:center; flex-wrap:wrap;">
+          <button class="submit-btn" style="width:auto; padding:10px 20px; margin:0; box-shadow:none;" onclick="loadPendingRequests()">↻ Refresh Queue</button>
+          <input type="text" id="pendingSearch" class="form-control" placeholder="Search Request ID or Client Name..." onkeyup="filterPendingRequests()" style="max-width:320px; margin:0;">
+          <span id="pendingLoadingMsg" style="color:var(--primary-blue); font-weight:bold; margin-left:15px; display:none;">Fetching requests...</span>
+        </div>
+        <div id="pendingListWrapper"></div>
+      </div>
+
+      <!-- =================================================================
+           DATA ENTRY VIEW — New Booking / Review Request
+           =============================================================== -->
+      <div id="dataEntryView" class="view-section">
+        <div class="header" id="formHeader">New Booking Entry</div>
+
+        <div class="form-card">
+          <input type="hidden" id="pendingReqId" value="">
+
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="fullName" class="form-control" placeholder="Enter complete name"></div>
+            <div class="form-group"><label class="form-label">Organization Name</label><input type="text" id="orgName" class="form-control" placeholder="Enter organization (Optional)"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="emailAddress" class="form-control" placeholder="Enter email to send receipt"></div>
+            <div class="form-group"><label class="form-label">Home Address</label><input type="text" id="address" class="form-control" placeholder="Enter complete home address"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Type of ID</label>
+              <select id="idType" class="form-control">
+                <option value="National ID">National ID</option>
+                <option value="Driver's License">Driver's License</option>
+                <option value="Passport">Passport</option>
+                <option value="Company/School ID">Company/School ID</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">ID Number</label><input type="text" id="idNumber" class="form-control" placeholder="Enter ID number"></div>
+          </div>
+
+          <hr style="border:0; border-top:1px solid #e2e8f0; margin:30px 0;">
+
+          <div id="batchBlocksWrapper"></div>
+
+          <button type="button" class="submit-btn" style="background:#f1f5f9; color:var(--text-main); margin-bottom:30px; box-shadow:none; border:1px solid #cbd5e1;" onclick="addBatchBlock()">+ Add Another Booking Slot</button>
+
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Total Hours (All Slots)</label><input type="text" id="totalHoursGlobal" class="form-control" readonly placeholder="0"></div>
+            <div class="form-group"><label class="form-label">Total Base Amount (All Slots)</label><input type="text" id="baseAmountGlobal" class="form-control" readonly placeholder="0.00"></div>
+          </div>
+
+          <div class="form-group" style="border:1px dashed var(--input-border); background:#f8fafc; padding:20px; border-radius:12px; margin-bottom:25px;">
+            <label class="form-label">Additional Charges (Applied to entire transaction)</label>
+            <div id="chargesWrapper"></div>
+            <button type="button" class="submit-btn" style="background:white; color:#1e293b; width:auto; padding:8px 15px; font-size:13px; border:1px solid #cbd5e1; box-shadow:none;" onclick="addChargeField()">+ Add Charge/Remark</button>
+          </div>
+
+          <div class="form-group" style="margin-bottom:25px;">
+            <label class="form-label" style="font-size:14px;">Grand Total Payable (PHP)</label>
+            <input type="text" id="totalPayableGlobal" class="form-control" readonly placeholder="0.00" style="color:var(--primary-blue); font-size:26px; font-weight:800; background:#eff6ff; border-color:#bfdbfe;">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Mode of Payment</label>
+              <select id="paymentMode" class="form-control" onchange="toggleRefField()">
+                <option value="Cash" selected>Cash</option>
+                <option value="Online Transfer">Online Transfer</option>
+              </select>
+            </div>
+            <div class="form-group" id="refNumberGroup" style="display:none;">
+              <label class="form-label" style="color:var(--primary-blue);">Online Trans Ref #</label>
+              <input type="text" id="transactionRef" class="form-control" placeholder="Enter bank or GCash Ref #">
+            </div>
+          </div>
+
+          <button class="submit-btn" id="saveBtn" onclick="submitForm()" style="padding:18px; font-size:18px;">Save Complete Booking</button>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           MASTER DATABASE VIEW
+           =============================================================== -->
+      <div id="databaseView" class="view-section">
+        <div class="header" style="margin-bottom:10px;">Master Database</div>
+        <div style="margin-bottom:20px;">
+          <button class="submit-btn" style="width:auto; padding:10px 20px; margin:0; box-shadow:none;" onclick="loadDatabaseData()">↻ Refresh Data</button>
+          <span id="dbLoadingMsg" style="color:var(--primary-blue); font-weight:bold; margin-left:15px; display:none;">Fetching records...</span>
+        </div>
+        <div class="table-container">
+          <table class="data-table" id="dataTable"></table>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           ANALYTICS VIEW
+           =============================================================== -->
+      <div id="analyticsView" class="view-section">
+        <div class="header" style="margin-bottom:10px;">Analytics &amp; Reporting</div>
+        <div style="margin-bottom:30px;">
+          <button class="submit-btn" style="width:auto; padding:10px 20px; margin:0; box-shadow:none;" onclick="loadAnalyticsData()">↻ Refresh Analytics</button>
+          <span id="analyticsLoadingMsg" style="color:var(--primary-blue); font-weight:bold; margin-left:15px; display:none;">Crunching numbers...</span>
+        </div>
+
+        <!-- KPI Cards -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:20px; margin-bottom:25px;">
+          <div class="modern-card card-blue"   style="text-align:center;"><h3 class="card-title">Total Revenue (PHP)</h3><h2 class="card-value" id="kpiRevenue"   style="color:var(--primary-blue);">0.00</h2></div>
+          <div class="modern-card card-green"  style="text-align:center;"><h3 class="card-title">Total Booked Slots</h3><h2 class="card-value" id="kpiBookings" style="color:#10b981;">0</h2></div>
+          <div class="modern-card card-orange" style="text-align:center;"><h3 class="card-title">Total Hours Rented</h3><h2 class="card-value" id="kpiHours"    style="color:#f59e0b;">0</h2></div>
+        </div>
+
+        <!-- Charts Row 1 -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:20px; margin-bottom:25px;">
+          <div class="modern-card"><h3 class="card-title" style="text-align:left; margin-bottom:15px;">Peak Hours Trend</h3><div class="chart-container"><canvas id="peakHoursChart"></canvas></div></div>
+          <div class="modern-card"><h3 class="card-title" style="text-align:left; margin-bottom:15px;">Bookings by Day of Week</h3><div class="chart-container"><canvas id="peakDaysChart"></canvas></div></div>
+        </div>
+
+        <!-- Charts Row 2 -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:20px; margin-bottom:40px;">
+          <div class="modern-card"><h3 class="card-title" style="text-align:left; margin-bottom:15px;">Court Utilization</h3><div class="chart-container"><canvas id="courtChart"></canvas></div></div>
+          <div class="modern-card"><h3 class="card-title" style="text-align:left; margin-bottom:15px;">Revenue by Package/Sport</h3><div class="chart-container" style="display:flex; justify-content:center;"><canvas id="sportChart" style="max-height:250px;"></canvas></div></div>
+        </div>
+      </div>
+
+    </div><!-- /.main-content -->
+  </div><!-- /#appContainer -->
+
+  <!-- ===================================================================
+       CLIENT-SIDE JAVASCRIPT
+       =================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // CONSTANTS
+    // -----------------------------------------------------------------------
+    const TIMES = [
+      '6:00 AM','7:00 AM','8:00 AM','9:00 AM','10:00 AM','11:00 AM',
+      '12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM',
+      '6:00 PM','7:00 PM','8:00 PM','9:00 PM',
+    ];
+
+    let globalPendingData = [];
+
+    // Chart instances (kept to allow destroy-before-recreate)
+    let courtChartInstance    = null;
+    let sportChartInstance    = null;
+    let peakHoursChartInstance = null;
+    let peakDaysChartInstance  = null;
+
+    // -----------------------------------------------------------------------
+    // UTILITIES
+    // -----------------------------------------------------------------------
+
+    /** Converts "h:mm AM/PM" to a decimal hour number. */
+    function parseTimeToNumber(timeStr) {
+      if (!timeStr) return null;
+      const parts = String(timeStr).split(' ');
+      if (parts.length < 2) return null;
+      const tp    = parts[0].split(':');
+      let hours   = parseInt(tp[0]) || 0;
+      const ampm  = parts[1].toUpperCase();
+      if (ampm === 'PM' && hours !== 12) hours += 12;
+      if (ampm === 'AM' && hours === 12) hours  = 0;
+      return hours + (parseInt(tp[1]) || 0) / 60;
+    }
+
+    /** Generates a unique booking reference (e.g. BKG-250519-4823). */
+    function generateBookingID() {
+      const d   = new Date();
+      const y   = d.getFullYear().toString().slice(-2);
+      const m   = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `BKG-${y}${m}${day}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    // -----------------------------------------------------------------------
+    // SIDEBAR / NAVIGATION
+    // -----------------------------------------------------------------------
+
+    function toggleSidebar() {
+      document.querySelector('.sidebar').classList.toggle('open');
+    }
+
+    function switchView(viewId, clickedButton) {
+      document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.sidebar button').forEach(b => b.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+      clickedButton.classList.add('active');
+      document.querySelector('.sidebar').classList.remove('open');
+
+      if (viewId === 'dashboardView')    loadDashboardData();
+      if (viewId === 'gateScheduleView') loadGateScheduleData();
+      if (viewId === 'databaseView')     loadDatabaseData();
+      if (viewId === 'analyticsView')    loadAnalyticsData();
+      if (viewId === 'pendingView')      loadPendingRequests();
+    }
+
+    // -----------------------------------------------------------------------
+    // MODAL HELPERS
+    // -----------------------------------------------------------------------
+
+    function showErrorModal(message) {
+      document.getElementById('alertTitle').innerText   = 'Booking Failed';
+      document.getElementById('alertMessage').innerText = message;
+      document.getElementById('alertCard').classList.add('error');
+      document.getElementById('rejectInputArea').style.display = 'none';
+      document.getElementById('alertBtnClose').style.display   = 'none';
+
+      const btn   = document.getElementById('alertBtnAction');
+      btn.innerText = 'Select Other Slot';
+      btn.onclick   = () => {
+        document.getElementById('customAlert').style.display = 'none';
+        document.getElementById('alertBtnClose').style.display = 'inline-block';
+      };
+      document.getElementById('customAlert').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('customAlert').style.display    = 'none';
+      document.getElementById('rejectInputArea').style.display = 'none';
+      document.getElementById('alertBtnClose').style.display   = 'inline-block';
+    }
+
+    // -----------------------------------------------------------------------
+    // PRINT — GATE SCHEDULE
+    // -----------------------------------------------------------------------
+
+    function loadGateScheduleData() {
+      const date = document.getElementById('gateDateFilter').value;
+      if (!date) return;
+      document.getElementById('gateLoadingMsg').style.display = 'inline';
+      google.script.run.withSuccessHandler(renderGateSchedule).getBookingsForDate(date);
+    }
+
+    function renderGateSchedule(sessions) {
+      let html = '<div></div><div class="header-cell">COURT 1</div><div class="header-cell">COURT 2</div><div class="header-cell">COURT 3</div>';
+
+      TIMES.forEach((time, idx) => {
+        const slotNum  = parseTimeToNumber(time);
+        const nextTime = TIMES[idx + 1] || '10:00 PM';
+        html += `<div class="time-cell">${time} to ${nextTime}</div>`;
+
+        ['Court 1','Court 2','Court 3'].forEach(court => {
+          let booked = false; let label = '';
+
+          for (const s of (sessions || [])) {
+            if (s.court !== court && s.court !== 'Whole Gym') continue;
+            if (s.type !== 'CONFIRMED') continue;
+            const sN = parseTimeToNumber(s.startTime);
+            const eN = parseTimeToNumber(s.endTime);
+            if (sN !== null && eN !== null && slotNum >= sN && slotNum < eN) {
+              booked = true;
+              const parts = s.bookingID.includes('-') ? s.bookingID.split('-') : null;
+              const shortID = parts ? `#${parts[parts.length - 1]}` : 'BOOKED';
+              const sport   = s.sport ? `<br><span style="font-size:0.75em; font-weight:600;">(${s.sport})</span>` : '';
+              label = shortID + sport;
+              break;
+            }
+          }
+
+          html += booked
+            ? `<div class="status-btn booked" style="background:#fee2e2;color:#ef4444;border:1px solid #fca5a5;">${label}</div>`
+            : `<div class="status-btn available">AVAILABLE</div>`;
+        });
+      });
+
+      document.getElementById('gateGrid').innerHTML    = html;
+      document.getElementById('printGateGrid').innerHTML = html;
+
+      const dateObj = new Date(document.getElementById('gateDateFilter').value);
+      document.getElementById('printScheduleDate').innerText =
+        'Schedule for: ' + dateObj.toLocaleDateString('en-PH', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+      document.getElementById('gateLoadingMsg').style.display = 'none';
+    }
+
+    function printGateSchedule() {
+      if (!document.getElementById('gateDateFilter').value) { alert('Please select a date first.'); return; }
+      document.getElementById('appContainer').style.display      = 'none';
+      if (document.querySelector('.mobile-header')) document.querySelector('.mobile-header').style.display = 'none';
+      document.getElementById('receiptContainer').style.display  = 'none';
+      document.getElementById('customAlert').style.display       = 'none';
+      document.getElementById('schedulePrintContainer').style.display = 'block';
+      window.print();
+      setTimeout(() => {
+        document.getElementById('schedulePrintContainer').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+        if (window.innerWidth <= 768 && document.querySelector('.mobile-header')) {
+          document.querySelector('.mobile-header').style.display = 'flex';
+        }
+      }, 500);
+    }
+
+    // -----------------------------------------------------------------------
+    // PRINT — RECEIPT
+    // -----------------------------------------------------------------------
+
+    function fillReceiptText(cls, text)      { document.querySelectorAll('.' + cls).forEach(el => el.innerText  = text); }
+    function fillReceiptHTML(cls, html)      { document.querySelectorAll('.' + cls).forEach(el => el.innerHTML  = html); }
+    function fillReceiptDisplay(cls, disp)   { document.querySelectorAll('.' + cls).forEach(el => el.style.display = disp); }
+
+    function showSuccessModal(payload) {
+      document.getElementById('alertTitle').innerText = 'Booking Saved!';
+      let msg = 'The booking has been successfully added to the Master Database.';
+      if (payload.emailAddress) msg += `\n\nAn automated receipt was emailed to: ${payload.emailAddress}`;
+      msg += '\n\nWould you like to print the receipt and waiver now?';
+      document.getElementById('alertMessage').innerText = msg;
+      document.getElementById('alertCard').classList.remove('error');
+      document.getElementById('rejectInputArea').style.display = 'none';
+
+      const closeBtn    = document.getElementById('alertBtnClose');
+      closeBtn.style.display = 'inline-block';
+      closeBtn.innerText = 'Skip & Next';
+      closeBtn.onclick   = clearFormAndReturn;
+
+      const actionBtn   = document.getElementById('alertBtnAction');
+      actionBtn.innerText = '🖨️ Print Receipt';
+      actionBtn.onclick   = printReceipt;
+
+      // Populate receipt fields
+      fillReceiptText('r_currentDate', new Date().toLocaleString());
+      fillReceiptText('r_bookingID',   payload.bookingID);
+
+      if (payload.paymentMode === 'Online Transfer') {
+        fillReceiptDisplay('r_transactionRefRow', 'flex');
+        fillReceiptText('r_transactionRef', payload.transactionRef || 'N/A');
+      } else {
+        fillReceiptDisplay('r_transactionRefRow', 'none');
+      }
+
+      fillReceiptText('r_name',     payload.fullName);
+      fillReceiptText('r_org',      payload.organization || 'N/A');
+      fillReceiptText('r_address',  payload.address      || 'N/A');
+      fillReceiptText('r_email',    payload.emailAddress || 'N/A');
+      fillReceiptText('r_idType',   payload.idType       || 'N/A');
+      fillReceiptText('r_idNumber', payload.idNumber     || 'N/A');
+
+      let batchHTML = '';
+      for (let i = 0; i < payload.dateOfEvent.length; i++) {
+        batchHTML += `
+          <div class="batch-item">
+            <strong style="color:#0f172a;">${payload.dateOfEvent[i]}</strong> — ${payload.court[i]} (${payload.sportType[i]})<br>
+            <span style="color:#64748b;">${payload.timeStarted[i]} to ${payload.timeEnded[i]} | ${payload.totalHours[i]} hrs</span>
+          </div>`;
+      }
+      fillReceiptHTML('r_batchList', batchHTML);
+      fillReceiptText('r_payment',  payload.paymentMode);
+
+      const totalBases = payload.batchBases?.reduce((a, b) => a + b, 0) ?? 0;
+      fillReceiptText('r_base', totalBases.toFixed(2));
+      const addLabel = payload.additionalChargesText !== '0' ? payload.additionalChargesText : 'None';
+      fillReceiptText('r_add', `PHP ${payload.dailyAdd.toFixed(2)} (${addLabel})`);
+      fillReceiptText('r_total', payload.grandTotal.toFixed(2));
+
+      fillReceiptText('w_name',    payload.fullName);
+      fillReceiptText('w_org',     payload.organization || 'N/A');
+      fillReceiptText('w_address', payload.address || '_______________________');
+      fillReceiptText('w_date_fill', new Date().toLocaleDateString('en-PH', { month:'short', day:'numeric', year:'numeric' }));
+
+      document.getElementById('customAlert').style.display = 'flex';
+    }
+
+    function printReceipt() {
+      document.getElementById('appContainer').style.display           = 'none';
+      if (document.querySelector('.mobile-header')) document.querySelector('.mobile-header').style.display = 'none';
+      document.getElementById('customAlert').style.display            = 'none';
+      document.getElementById('schedulePrintContainer').style.display = 'none';
+      document.getElementById('receiptContainer').style.display       = 'block';
+      window.print();
+      setTimeout(() => {
+        document.getElementById('receiptContainer').style.display = 'none';
+        document.getElementById('appContainer').style.display     = 'flex';
+        if (window.innerWidth <= 768 && document.querySelector('.mobile-header')) {
+          document.querySelector('.mobile-header').style.display = 'flex';
+        }
+        clearFormAndReturn();
+      }, 500);
+    }
+
+    // -----------------------------------------------------------------------
+    // DASHBOARD
+    // -----------------------------------------------------------------------
+
+    function loadDashboardData() {
+      const date = document.getElementById('dateFilter').value;
+      if (!date) return;
+      document.getElementById('loadingMsg').style.display = 'inline';
+      google.script.run.withSuccessHandler(renderDashboard).getBookingsForDate(date);
+    }
+
+    function renderDashboard(sessions) {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '<div></div><div class="header-cell">COURT 1</div><div class="header-cell">COURT 2</div><div class="header-cell">COURT 3</div>';
+
+      TIMES.forEach((time, idx) => {
+        const slotNum  = parseTimeToNumber(time);
+        const nextTime = TIMES[idx + 1] || '10:00 PM';
+
+        const tDiv = document.createElement('div');
+        tDiv.className = 'time-cell';
+        tDiv.style.fontSize = '11px';
+        tDiv.innerText = `${time} to ${nextTime}`;
+        grid.appendChild(tDiv);
+
+        ['Court 1','Court 2','Court 3'].forEach(court => {
+          let status  = 'AVAILABLE';
+          let shortID = '';
+
+          for (const s of (sessions || [])) {
+            if (s.court !== court && s.court !== 'Whole Gym') continue;
+            const sN = parseTimeToNumber(s.startTime);
+            const eN = parseTimeToNumber(s.endTime);
+            if (sN !== null && eN !== null && slotNum >= sN && slotNum < eN) {
+              status  = s.type === 'PENDING' ? 'RESERVED' : 'BOOKED';
+              const sport = s.sport ? `<br><span style="font-size:0.85em; font-weight:500;">(${s.sport})</span>` : '';
+              shortID = (status === 'BOOKED' ? 'TAKEN' : 'RESERVED') + sport;
+              break;
+            }
+          }
+
+          const cDiv = document.createElement('div');
+          if (status === 'BOOKED')    { cDiv.className = 'status-btn booked';    cDiv.innerHTML = shortID; }
+          else if (status === 'RESERVED') { cDiv.className = 'status-btn reserved';  cDiv.innerHTML = shortID; }
+          else                        { cDiv.className = 'status-btn available'; cDiv.innerText = 'AVAILABLE'; }
+          grid.appendChild(cDiv);
+        });
+      });
+
+      document.getElementById('loadingMsg').style.display = 'none';
+    }
+
+    // -----------------------------------------------------------------------
+    // DATA ENTRY FORM
+    // -----------------------------------------------------------------------
+
+    function populateTimeDropdowns(block) {
+      const startSel = block.querySelector('.event-start');
+      const endSel   = block.querySelector('.event-end');
+      TIMES.forEach(t => { startSel.appendChild(new Option(t, t)); endSel.appendChild(new Option(t, t)); });
+      endSel.appendChild(new Option('10:00 PM', '10:00 PM'));
+    }
+
+    function handleSportChange(sel) {
+      if (!sel) return;
+      const block    = sel.closest('.batch-block');
+      const courtSel = block.querySelector('.event-court');
+      const remarks  = block.querySelector('.event-remarks');
+      const sport    = sel.value;
+      const prev     = courtSel.value;
+
+      courtSel.innerHTML = '';
+      let allowed = [];
+      if (sport === 'Volleyball')  allowed = ['Court 1','Court 3'];
+      else if (sport === 'Badminton')  allowed = ['Court 2'];
+      else if (sport === 'Package A')  allowed = ['Whole Gym'];
+      else                             allowed = ['Court 1','Court 2','Court 3'];
+
+      allowed.forEach(c => courtSel.appendChild(new Option(c, c)));
+      courtSel.value    = allowed.includes(prev) ? prev : allowed[0];
+      courtSel.disabled = false;
+
+      if (sport === 'Package A') { if (remarks) remarks.value = 'Pkg A: Whole Gym (3 courts), Bleachers, Fan, Lights.'; courtSel.disabled = true; }
+      else if (sport === 'Package B') { if (remarks) remarks.value = 'Pkg B: Exclusive use of Bleachers, Fan, Lights (Max 80).'; courtSel.value = 'Court 1'; courtSel.disabled = true; }
+      else if (sport === 'Package C') { if (remarks) remarks.value = 'Pkg C: Fan and Lights (Max 50).'; }
+      else { if (remarks) remarks.value = 'Regular Game (Max 20).'; }
+    }
+
+    function addBatchBlock(dateVal='', courtVal='Court 1', sportVal='Basketball', startVal='', endVal='') {
+      const div = document.createElement('div');
+      div.className = 'batch-block';
+      div.innerHTML = `
+        <button type="button" class="remove-batch-btn" onclick="this.parentElement.remove(); calculateBilling();">Remove Slot</button>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Date of Event</label><input type="date" class="form-control event-date" value="${dateVal}" onchange="calculateBilling()"></div>
+          <div class="form-group">
+            <label class="form-label">Sport Type / Package</label>
+            <select class="form-control event-sport" onchange="handleSportChange(this); calculateBilling();">
+              <option value="Basketball">Basketball</option>
+              <option value="Volleyball">Volleyball</option>
+              <option value="Badminton">Badminton</option>
+              <option value="Pickleball">Pickleball</option>
+              <option value="Package A">Package A</option>
+              <option value="Package B">Package B</option>
+              <option value="Package C">Package C</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Select Facility</label><select class="form-control event-court"><option value="Court 1">Court 1</option><option value="Court 2">Court 2</option><option value="Court 3">Court 3</option><option value="Whole Gym" style="display:none;">Whole Gym</option></select></div>
+        </div>
+        <div class="form-group" style="margin-bottom:20px;"><label class="form-label">Remarks &amp; Inclusions</label><input type="text" class="form-control event-remarks" readonly style="color:var(--primary-blue); background:var(--readonly-bg);"></div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div class="form-group"><label class="form-label">Time Started</label><select class="form-control event-start" onchange="calculateBilling()"><option value="" disabled selected>Select start time...</option></select></div>
+          <div class="form-group"><label class="form-label">Time Ended</label><select class="form-control event-end" onchange="calculateBilling()"><option value="" disabled selected>Select end time...</option></select></div>
+        </div>`;
+
+      document.getElementById('batchBlocksWrapper').appendChild(div);
+      populateTimeDropdowns(div);
+
+      if (sportVal) div.querySelector('.event-sport').value = sportVal;
+      handleSportChange(div.querySelector('.event-sport'));
+
+      if (courtVal) {
+        const cSel = div.querySelector('.event-court');
+        for (let i = 0; i < cSel.options.length; i++) {
+          if (cSel.options[i].value === courtVal) cSel.value = courtVal;
+        }
+      }
+      if (startVal) div.querySelector('.event-start').value = startVal;
+      if (endVal)   div.querySelector('.event-end').value   = endVal;
+    }
+
+    function addChargeField() {
+      const div = document.createElement('div');
+      div.className = 'dynamic-row';
+      div.innerHTML = `
+        <input type="text"   class="form-control charge-remark" placeholder="Remark (e.g. Scoreboard)">
+        <input type="number" class="form-control charge-amount" placeholder="Amount" value="0" min="0" oninput="calculateBilling()">
+        <button type="button" class="action-btn remove" onclick="this.parentElement.remove(); calculateBilling();">−</button>`;
+      document.getElementById('chargesWrapper').appendChild(div);
+    }
+
+    function toggleRefField() {
+      const isOnline = document.getElementById('paymentMode').value === 'Online Transfer';
+      document.getElementById('refNumberGroup').style.display = isOnline ? 'block' : 'none';
+      if (!isOnline) document.getElementById('transactionRef').value = '';
+    }
+
+    function calculateBilling() {
+      const btn = document.getElementById('saveBtn');
+      let globalBase  = 0;
+      let globalHours = 0;
+      let globalAdd   = 0;
+      let isInvalid   = false;
+
+      document.querySelectorAll('.charge-amount').forEach(el => { globalAdd += parseFloat(el.value) || 0; });
+
+      document.querySelectorAll('.batch-block').forEach(block => {
+        const startStr = block.querySelector('.event-start').value;
+        const endStr   = block.querySelector('.event-end').value;
+        const sport    = block.querySelector('.event-sport').value;
+        const dateVal  = block.querySelector('.event-date').value;
+
+        if (dateVal && startStr && endStr) {
+          const start = parseTimeToNumber(startStr);
+          const end   = parseTimeToNumber(endStr);
+          if (end <= start) { isInvalid = true; return; }
+
+          globalHours += end - start;
+          const dayH  = Math.max(0, Math.min(end, 17) - Math.max(start, 6));
+          const nightH = Math.max(0, Math.min(end, 22) - Math.max(start, 17));
+
+          let dayRate = 450; let nightRate = 550;
+          if (sport === 'Package A') { dayRate = 1500; nightRate = 2500; }
+          else if (sport === 'Package B') { dayRate = 600;  nightRate = 700; }
+          else if (sport === 'Package C') { dayRate = 550;  nightRate = 650; }
+
+          globalBase += dayH * dayRate + nightH * nightRate;
+        }
+      });
+
+      if (isInvalid) {
+        document.getElementById('totalHoursGlobal').value   = 'Time Error';
+        document.getElementById('baseAmountGlobal').value   = '0.00';
+        document.getElementById('totalPayableGlobal').value = '0.00';
+        btn.disabled = true;
+      } else {
+        document.getElementById('totalHoursGlobal').value   = globalHours;
+        document.getElementById('baseAmountGlobal').value   = globalBase.toFixed(2);
+        document.getElementById('totalPayableGlobal').value = (globalBase + globalAdd).toFixed(2);
+        btn.disabled = false;
+      }
+    }
+
+    function submitForm() {
+      const btn = document.getElementById('saveBtn');
+      btn.innerText = 'Saving to Database…'; btn.disabled = true;
+
+      let dates = [], courts = [], sports = [], timeStarts = [], timeEnds = [], hours = [], bases = [], totals = [];
+      let chargesArr = [], globalAdd = 0;
+
+      document.querySelectorAll('#chargesWrapper .dynamic-row').forEach(row => {
+        const rem = row.querySelector('.charge-remark').value || 'Misc';
+        const amt = parseFloat(row.querySelector('.charge-amount').value) || 0;
+        if (amt > 0) { chargesArr.push(`${rem}: PHP ${amt}`); globalAdd += amt; }
+      });
+      const chargesText = chargesArr.length > 0 ? chargesArr.join(' | ') : '0';
+
+      document.querySelectorAll('.batch-block').forEach(block => {
+        const dateVal  = block.querySelector('.event-date').value;
+        const startStr = block.querySelector('.event-start').value;
+        const endStr   = block.querySelector('.event-end').value;
+        if (!dateVal || !startStr || !endStr) return;
+
+        const sport = block.querySelector('.event-sport').value;
+        const start = parseTimeToNumber(startStr);
+        const end   = parseTimeToNumber(endStr);
+        const h     = end - start;
+        const dayH  = Math.max(0, Math.min(end, 17) - Math.max(start, 6));
+        const nightH = Math.max(0, Math.min(end, 22) - Math.max(start, 17));
+
+        let dayRate = 450; let nightRate = 550;
+        if (sport === 'Package A') { dayRate = 1500; nightRate = 2500; }
+        else if (sport === 'Package B') { dayRate = 600;  nightRate = 700; }
+        else if (sport === 'Package C') { dayRate = 550;  nightRate = 650; }
+        const base = dayH * dayRate + nightH * nightRate;
+
+        dates.push(dateVal); courts.push(block.querySelector('.event-court').value); sports.push(sport);
+        timeStarts.push(startStr); timeEnds.push(endStr); hours.push(h); bases.push(base);
+      });
+
+      if (dates.length === 0) {
+        showErrorModal('Please complete at least one booking slot.');
+        btn.innerText = 'Save Complete Booking'; btn.disabled = false; return;
+      }
+
+      const splitAdd = globalAdd / dates.length;
+      dates.forEach((_, i) => totals.push(bases[i] + splitAdd));
+
+      const payload = {
+        fullName:              document.getElementById('fullName').value,
+        organization:          document.getElementById('orgName').value,
+        emailAddress:          document.getElementById('emailAddress').value,
+        address:               document.getElementById('address').value,
+        idType:                document.getElementById('idType').value,
+        idNumber:              document.getElementById('idNumber').value,
+        dateOfEvent:           dates,
+        court:                 courts,
+        sportType:             sports,
+        timeStarted:           timeStarts,
+        timeEnded:             timeEnds,
+        totalHours:            hours,
+        paymentMode:           document.getElementById('paymentMode').value,
+        transactionRef:        document.getElementById('transactionRef').value,
+        bookingID:             generateBookingID(),
+        pendingReqId:          document.getElementById('pendingReqId').value,
+        batchBases:            bases,
+        dailyAdd:              globalAdd,
+        additionalChargesText: chargesText,
+        batchTotals:           totals,
+        grandTotal:            parseFloat(document.getElementById('totalPayableGlobal').value),
+      };
+
+      if (!payload.fullName) {
+        showErrorModal("Please provide the Client's Full Name.");
+        btn.innerText = 'Save Complete Booking'; btn.disabled = false; return;
+      }
+
+      google.script.run
+        .withSuccessHandler(() => {
+          btn.innerText = 'Save Complete Booking'; btn.disabled = false;
+          showSuccessModal(payload);
+        })
+        .withFailureHandler(err => {
+          showErrorModal(err.message);
+          btn.innerText = 'Save Complete Booking'; btn.disabled = false;
+        })
+        .saveBookingToDatabase(payload);
+    }
+
+    function clearFormAndReturn() {
+      ['fullName','orgName','emailAddress','address','idNumber','transactionRef'].forEach(id => { document.getElementById(id).value = ''; });
+      document.getElementById('pendingReqId').value = '';
+      document.getElementById('idType').value       = 'National ID';
+      document.getElementById('paymentMode').value  = 'Cash';
+      toggleRefField();
+
+      document.getElementById('batchBlocksWrapper').innerHTML = '';
+      addBatchBlock(new Date().toISOString().split('T')[0]);
+      document.getElementById('chargesWrapper').innerHTML     = '';
+      document.getElementById('totalHoursGlobal').value       = '';
+      document.getElementById('baseAmountGlobal').value       = '';
+      document.getElementById('totalPayableGlobal').value     = '';
+
+      closeModal();
+      document.getElementById('formHeader').innerText = 'New Booking Entry';
+      switchView('dataEntryView', document.getElementById('navDataEntry'));
+      loadPendingRequests();
+    }
+
+    // -----------------------------------------------------------------------
+    // PENDING APPROVALS
+    // -----------------------------------------------------------------------
+
+    function loadPendingRequests() {
+      document.getElementById('pendingLoadingMsg').style.display = 'inline';
+      google.script.run.withSuccessHandler(renderPendingQueue).getPendingRequests();
+    }
+
+    function filterPendingRequests() {
+      const q = document.getElementById('pendingSearch').value.toLowerCase();
+      document.querySelectorAll('.req-card').forEach(card => {
+        card.style.display = card.innerText.toLowerCase().includes(q) ? 'block' : 'none';
+      });
+    }
+
+    function renderPendingQueue(requests) {
+      globalPendingData = requests;
+      document.getElementById('pendingLoadingMsg').style.display = 'none';
+
+      const badge = document.getElementById('pendingBadge');
+      if (requests.length > 0) { badge.style.display = 'inline-block'; badge.innerText = requests.length; }
+      else badge.style.display = 'none';
+
+      const wrapper = document.getElementById('pendingListWrapper');
+      if (requests.length === 0) {
+        wrapper.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted); background:white; border-radius:12px; border:1px dashed #cbd5e1;">There are currently no pending online requests.</div>';
+        return;
+      }
+
+      let html = '';
+      requests.forEach((req, idx) => {
+        const dates  = req.dates.split(' | ');
+        const courts = req.courts.split(' | ');
+        const sports = req.sports.split(' | ');
+        const starts = req.starts.split(' | ');
+        const ends   = req.ends.split(' | ');
+
+        let slotsHtml = '';
+        for (let i = 0; i < dates.length; i++) {
+          slotsHtml += `<div class="req-slot-item"><strong>${dates[i]}</strong>: ${courts[i]} (${sports[i]}) from ${starts[i]} to ${ends[i]}</div>`;
+        }
+
+        html += `
+          <div class="req-card">
+            <div class="req-header">
+              <h3 class="req-title">${req.reqID}</h3>
+              <span class="req-tag">Needs Review</span>
+            </div>
+            <div class="req-info">
+              <div><strong>Client:</strong> ${req.fullName}</div>
+              <div><strong>Email:</strong>  ${req.emailAddress}</div>
+            </div>
+            <div class="req-slot-list">${slotsHtml}</div>
+            <div style="display:flex; gap:15px;">
+              <button class="submit-btn" style="margin-top:0; padding:12px; background:white; color:#dc2626; border:1px solid #fecaca; box-shadow:none;" onclick="promptReject(${idx})">Reject Request</button>
+              <button class="submit-btn" style="margin-top:0; padding:12px;" onclick="reviewRequest(${idx})">Review &amp; Quote</button>
+            </div>
+          </div>`;
+      });
+      wrapper.innerHTML = html;
+    }
+
+    function reviewRequest(idx) {
+      const req = globalPendingData[idx];
+      document.getElementById('formHeader').innerText = `Reviewing Request: ${req.reqID}`;
+      document.getElementById('fullName').value    = req.fullName;
+      document.getElementById('orgName').value     = req.organization;
+      document.getElementById('emailAddress').value = req.emailAddress;
+      document.getElementById('address').value     = req.address;
+      document.getElementById('idType').value      = req.idType;
+      document.getElementById('idNumber').value    = req.idNumber;
+      document.getElementById('pendingReqId').value = req.reqID;
+      document.getElementById('paymentMode').value = 'Cash';
+      toggleRefField();
+
+      document.getElementById('batchBlocksWrapper').innerHTML = '';
+      const dates  = req.dates.split(' | ');
+      const courts = req.courts.split(' | ');
+      const sports = req.sports.split(' | ');
+      const starts = req.starts.split(' | ');
+      const ends   = req.ends.split(' | ');
+      for (let i = 0; i < dates.length; i++) addBatchBlock(dates[i], courts[i], sports[i], starts[i], ends[i]);
+
+      calculateBilling();
+      switchView('dataEntryView', document.getElementById('navDataEntry'));
+    }
+
+    function promptReject(idx) {
+      const req = globalPendingData[idx];
+      document.getElementById('alertTitle').innerText   = 'Reject Request';
+      document.getElementById('alertMessage').innerText = `Are you sure you want to reject ${req.reqID} for ${req.fullName}? Please provide a reason below (this will be emailed to the client).`;
+      document.getElementById('alertCard').classList.add('error');
+      document.getElementById('rejectInputArea').style.display = 'block';
+      document.getElementById('rejectReason').value = '';
+
+      const closeBtn    = document.getElementById('alertBtnClose');
+      closeBtn.style.display = 'inline-block'; closeBtn.innerText = 'Cancel'; closeBtn.onclick = closeModal;
+
+      const actionBtn   = document.getElementById('alertBtnAction');
+      actionBtn.innerText  = 'Reject Booking';
+      actionBtn.onclick    = () => {
+        const reason = document.getElementById('rejectReason').value;
+        if (!reason) { alert('Please provide a reason.'); return; }
+        actionBtn.innerText = 'Sending…'; actionBtn.disabled = true;
+        google.script.run
+          .withSuccessHandler(() => { closeModal(); loadPendingRequests(); actionBtn.disabled = false; })
+          .rejectRequest(req.reqID, reason, req.emailAddress, req.fullName);
+      };
+      document.getElementById('customAlert').style.display = 'flex';
+    }
+
+    // -----------------------------------------------------------------------
+    // MASTER DATABASE
+    // -----------------------------------------------------------------------
+
+    function loadDatabaseData() {
+      document.getElementById('dbLoadingMsg').style.display = 'inline';
+      google.script.run.withSuccessHandler(renderDatabaseTable).getAllBookings();
+    }
+
+    function renderDatabaseTable(data) {
+      const table = document.getElementById('dataTable');
+      if (!data || data.length === 0 || !data[0]) {
+        table.innerHTML = '<tr><td style="text-align:center; padding:30px; color:#64748b;">No records found.</td></tr>';
+        document.getElementById('dbLoadingMsg').style.display = 'none'; return;
+      }
+
+      let thead = '<thead><tr>';
+      data[0].slice(0, 13).forEach(h => { thead += `<th>${h}</th>`; });
+      thead += '</tr></thead><tbody>';
+
+      let tbody = '';
+      for (let i = data.length - 1; i > 0; i--) {
+        if (!data[i][1]) continue;
+        tbody += '<tr>';
+        data[i].slice(0, 13).forEach(cell => { tbody += `<td>${cell}</td>`; });
+        tbody += '</tr>';
+      }
+
+      table.innerHTML = thead + tbody + '</tbody>';
+      document.getElementById('dbLoadingMsg').style.display = 'none';
+    }
+
+    // -----------------------------------------------------------------------
+    // ANALYTICS
+    // -----------------------------------------------------------------------
+
+    function loadAnalyticsData() {
+      document.getElementById('analyticsLoadingMsg').style.display = 'inline';
+      google.script.run.withSuccessHandler(renderAnalytics).getAnalyticsData();
+    }
+
+    function renderAnalytics(data) {
+      document.getElementById('analyticsLoadingMsg').style.display = 'none';
+      if (!data) return;
+
+      document.getElementById('kpiRevenue').innerText  = data.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 });
+      document.getElementById('kpiBookings').innerText = data.totalBookings;
+      document.getElementById('kpiHours').innerText    = data.totalHours;
+
+      Chart.defaults.font.family = 'system-ui, -apple-system, sans-serif';
+      Chart.defaults.color       = '#64748b';
+
+      const destroy = inst => { if (inst) inst.destroy(); };
+
+      destroy(peakHoursChartInstance);
+      peakHoursChartInstance = new Chart(document.getElementById('peakHoursChart').getContext('2d'), {
+        type: 'line',
+        data: { labels: Object.keys(data.peakHours), datasets: [{ label: 'Hours Booked', data: Object.values(data.peakHours), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', borderWidth: 3, fill: true, tension: 0.4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } }, x: { grid: { display: false } } } },
+      });
+
+      const DAYS_ORDERED = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+      destroy(peakDaysChartInstance);
+      peakDaysChartInstance = new Chart(document.getElementById('peakDaysChart').getContext('2d'), {
+        type: 'bar',
+        data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], datasets: [{ label: 'Total Bookings', data: DAYS_ORDERED.map(d => data.peakDays[d] || 0), backgroundColor: '#10b981', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } }, x: { grid: { display: false } } } },
+      });
+
+      destroy(courtChartInstance);
+      courtChartInstance = new Chart(document.getElementById('courtChart').getContext('2d'), {
+        type: 'bar',
+        data: { labels: Object.keys(data.courtUtilization), datasets: [{ label: 'Bookings', data: Object.values(data.courtUtilization), backgroundColor: '#8b5cf6', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } }, x: { grid: { display: false } } } },
+      });
+
+      const COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316'];
+      destroy(sportChartInstance);
+      sportChartInstance = new Chart(document.getElementById('sportChart').getContext('2d'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(data.revenueBySport), datasets: [{ data: Object.values(data.revenueBySport), backgroundColor: COLORS.slice(0, Object.keys(data.revenueBySport).length), borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, padding: 20 } } } },
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // INIT
+    // -----------------------------------------------------------------------
+
+    window.onload = function () {
+      const today = new Date().toISOString().split('T')[0];
+      addBatchBlock(today);
+
+      const dateFilter = document.getElementById('dateFilter');
+      if (dateFilter) { dateFilter.valueAsDate = new Date(); loadDashboardData(); }
+
+      const gateDateFilter = document.getElementById('gateDateFilter');
+      if (gateDateFilter) gateDateFilter.valueAsDate = new Date();
+
+      loadPendingRequests();
+    };
+  </script>
+</body>
+</html>

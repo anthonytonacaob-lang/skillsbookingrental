@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<!--
+  SKILLS INC. BOOKING SYSTEM
+  Public Booking Form (Public.html)
+  Served via Google Apps Script Web App (?mode=public)
+-->
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS
+       ===================================================================== */
+    :root {
+      --primary-blue:   #3b82f6;
+      --bg-color:       #f1f5f9;
+      --text-main:      #1e293b;
+      --text-muted:     #64748b;
+      --booked-bg:      #fee2e2;
+      --booked-text:    #ef4444;
+      --reserved-bg:    #fef08a;
+      --reserved-text:  #991b1b;
+      --available-bg:   #e0e7ff;
+      --available-text: #4f46e5;
+      --input-border:   #cbd5e1;
+    }
+
+    /* =====================================================================
+       BASE
+       ===================================================================== */
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container { max-width: 1100px; width: 100%; }
+
+    /* =====================================================================
+       HEADER BANNER
+       ===================================================================== */
+    .header-banner {
+      background: var(--primary-blue);
+      color: white;
+      padding: 30px 20px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .header-banner h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }
+    .header-banner p  { margin: 5px 0 0; opacity: 0.9; font-size: 14px; }
+
+    /* =====================================================================
+       TWO-COLUMN LAYOUT
+       ===================================================================== */
+    .two-column-layout { display: flex; gap: 20px; align-items: flex-start; }
+    .col-left  { flex: 1; max-width: 500px; }
+    .col-right { flex: 1.2; }
+
+    /* =====================================================================
+       CARDS
+       ===================================================================== */
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    /* =====================================================================
+       PRICING GRID
+       ===================================================================== */
+    .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+
+    .pricing-card {
+      background: #f8fafc;
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--primary-blue);
+    }
+    .pricing-card h4    { margin: 0 0 5px; font-size: 13px; color: #0f172a; text-transform: uppercase; font-weight: 800; }
+    .pricing-card .price { font-size: 14px; font-weight: bold; color: var(--primary-blue); margin-bottom: 5px; }
+    .pricing-card ul    { margin: 0; padding-left: 15px; font-size: 11px; color: var(--text-muted); }
+    .pricing-card ul li { margin-bottom: 3px; }
+
+    /* =====================================================================
+       SCHEDULE GRID
+       ===================================================================== */
+    .grid-wrapper  { width: 100%; overflow-x: auto; padding-bottom: 10px; }
+    .schedule-grid {
+      display: grid;
+      grid-template-columns: 100px 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 15px;
+      min-width: 450px;
+    }
+    .header-cell { text-align: center; font-weight: 700; color: var(--text-muted); padding-bottom: 10px; border-bottom: 2px solid #f1f5f9; font-size: 12px; text-transform: uppercase; }
+    .time-cell   { text-align: right; padding-right: 10px; font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; align-items: center; justify-content: flex-end; }
+    .status-btn  { width: 100%; padding: 10px 5px; border: none; border-radius: 6px; font-size: 11px; font-weight: 700; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; }
+
+    .booked   { background-color: var(--booked-bg);    color: var(--booked-text);   }
+    .reserved { background-color: var(--reserved-bg);  color: var(--reserved-text); border: 1px solid #fde047; }
+    .available{ background-color: var(--available-bg); color: var(--available-text); }
+
+    /* =====================================================================
+       FORM ELEMENTS
+       ===================================================================== */
+    .form-group { margin-bottom: 15px; }
+    .form-label { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; display: block; }
+
+    .form-control {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    .form-control:focus { border-color: var(--primary-blue); outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+
+    .form-row { display: flex; gap: 15px; }
+
+    /* =====================================================================
+       BOOKING SLOT BLOCKS
+       ===================================================================== */
+    .batch-block { background: #f8fafc; border: 1px solid #e2e8f0; padding: 20px; border-radius: 8px; margin-bottom: 15px; position: relative; }
+    .remove-btn  { position: absolute; top: 10px; right: 10px; background: #fecaca; color: #ef4444; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; }
+
+    /* =====================================================================
+       BUTTONS
+       ===================================================================== */
+    .submit-btn {
+      width: 100%;
+      padding: 16px;
+      background-color: var(--primary-blue);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+      box-shadow: 0 4px 6px rgba(59,130,246,0.25);
+      transition: background-color 0.2s;
+    }
+    .submit-btn:hover    { background-color: #2563eb; }
+    .submit-btn:disabled { background-color: var(--text-muted); box-shadow: none; cursor: not-allowed; }
+
+    /* =====================================================================
+       INFO / SUCCESS BOXES
+       ===================================================================== */
+    .info-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .alert-box {
+      display: none;
+      padding: 20px;
+      border-radius: 8px;
+      background: #dcfce7;
+      color: #065f46;
+      text-align: center;
+      border: 1px solid #10b981;
+      margin-top: 20px;
+    }
+
+    /* =====================================================================
+       CUSTOM MODAL
+       ===================================================================== */
+    .modal-overlay {
+      display: none;
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(15,23,42,0.7);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal-card {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+      border: 1px solid #e2e8f0;
+      animation: slideInUp 0.3s ease-out;
+    }
+    .modal-card h3 { margin-top: 0; color: #0f172a; font-size: 20px; font-weight: 800; }
+    .modal-card p  { font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 25px; }
+
+    @keyframes slideInUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+
+    /* =====================================================================
+       RESPONSIVE
+       ===================================================================== */
+    @media (max-width: 850px) {
+      .two-column-layout { flex-direction: column; }
+      .col-left { max-width: 100%; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .header-banner { padding: 20px 15px; }
+      .header-banner h1 { font-size: 20px; }
+      .card { padding: 20px 15px; }
+      .form-row { flex-direction: column; gap: 0; }
+      .pricing-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================
+       CUSTOM MODAL (error / notice)
+       =================================================================== -->
+  <div id="customAlert" class="modal-overlay">
+    <div class="modal-card">
+      <div id="alertIcon" style="font-size:40px; margin-bottom:10px;">⚠️</div>
+      <h3 id="alertTitle">Notice</h3>
+      <p id="alertMessage">Message goes here.</p>
+      <button type="button" class="submit-btn" id="alertOkBtn" style="margin-top:0;">OK</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       QUOTE MODAL
+       =================================================================== -->
+  <div id="quoteModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.7); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div style="background:white; padding:30px; border-radius:12px; max-width:400px; width:90%; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25); animation:slideInUp 0.3s ease-out;">
+      <h3 style="margin-top:0; color:#0f172a; font-size:20px;">Estimated Booking Summary</h3>
+      <div id="quoteDetails" style="text-align:left; font-size:13px; color:#475569; margin-bottom:15px; max-height:200px; overflow-y:auto; padding:10px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;"></div>
+      <div style="font-size:14px; font-weight:bold; color:#1e293b; margin-bottom:20px; display:flex; justify-content:space-between; border-top:2px dashed #cbd5e1; padding-top:15px;">
+        <span>ESTIMATED TOTAL:</span>
+        <span style="color:var(--primary-blue); font-size:20px;">PHP <span id="quoteTotal">0.00</span></span>
+      </div>
+      <div style="display:flex; gap:10px; flex-direction:column;">
+        <button type="button" class="submit-btn" id="payCashierBtn" style="margin-top:0;" onclick="submitRequest()">Pay at the Cashier (Reserve Slot)</button>
+        <button type="button" class="submit-btn" style="background:#f1f5f9; color:#475569; margin-top:0; box-shadow:none;" onclick="document.getElementById('quoteModal').style.display='none'">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       APP CONTENT
+       =================================================================== -->
+  <div class="container">
+
+    <div class="header-banner">
+      <h1>SKILLS Facility Booking Request</h1>
+      <p>Check live availability, view our packages, and request your time slot below.</p>
+    </div>
+
+    <div class="two-column-layout">
+
+      <!-- ===========================================================
+           LEFT COLUMN — Pricing & Live Availability
+           =========================================================== -->
+      <div class="col-left">
+
+        <!-- Pricing Packages -->
+        <div class="card">
+          <h3 style="margin-top:0; font-size:18px; color:#0f172a; margin-bottom:5px;">Rates &amp; Packages</h3>
+          <p style="margin:0; font-size:12px; color:var(--text-muted);">Review our facility options below.</p>
+
+          <div class="pricing-grid">
+            <div class="pricing-card">
+              <h4>Regular Games</h4>
+              <div class="price">₱450 (Day) | ₱550 (Night)</div>
+              <ul><li>Basketball, Volleyball, Badminton, Pickleball</li><li>Max 20 pax</li></ul>
+            </div>
+            <div class="pricing-card" style="border-left-color:#8b5cf6;">
+              <h4>Package A</h4>
+              <div class="price">₱1,500 (Day) | ₱2,500 (Night)</div>
+              <ul><li>Exclusive Full Facility</li><li>Whole Gym (3 Courts)</li><li>Bleachers, Fan, Lights</li></ul>
+            </div>
+            <div class="pricing-card" style="border-left-color:#14b8a6;">
+              <h4>Package B</h4>
+              <div class="price">₱600 (Day) | ₱700 (Night)</div>
+              <ul><li>Court 1 + Bleachers Access</li><li>Fan, Lights</li><li>Max 80 pax</li></ul>
+            </div>
+            <div class="pricing-card" style="border-left-color:#f59e0b;">
+              <h4>Package C</h4>
+              <div class="price">₱550 (Day) | ₱650 (Night)</div>
+              <ul><li>Standard Court + Extra Pax</li><li>Fan, Lights</li><li>Max 50 pax</li></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Availability -->
+        <div class="card">
+          <h3 style="margin-top:0; font-size:18px; color:#0f172a;">1. Check Live Availability</h3>
+          <div class="form-group" style="margin-top:15px;">
+            <input type="date" id="checkDate" class="form-control" onchange="loadDashboardData()">
+            <span id="loadingMsg" style="color:var(--primary-blue); font-weight:bold; font-size:12px; margin-top:10px; display:none;">Checking database…</span>
+          </div>
+          <div class="grid-wrapper">
+            <div class="schedule-grid" id="grid"></div>
+          </div>
+        </div>
+
+      </div><!-- /.col-left -->
+
+      <!-- ===========================================================
+           RIGHT COLUMN — Booking Request Form
+           =========================================================== -->
+      <div class="col-right">
+
+        <!-- Booking Form -->
+        <div class="card" id="formCard">
+          <h3 style="margin-top:0; font-size:18px; color:#0f172a;">2. Submit Booking Request</h3>
+          <div class="info-box">
+            <strong>Note:</strong> Submitting this form temporarily reserves your slot for <strong>20 minutes</strong>.
+            Please proceed to the cashier and finalize payment within that window — otherwise the slot will be released.
+          </div>
+
+          <!-- Client Info -->
+          <div class="form-row">
+            <div class="form-group" style="flex:1;"><label class="form-label">Full Name *</label><input type="text"  id="fullName"     class="form-control" placeholder="Juan dela Cruz"></div>
+            <div class="form-group" style="flex:1;"><label class="form-label">Email Address *</label><input type="email" id="emailAddress" class="form-control" placeholder="juan@example.com"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1;"><label class="form-label">Organization (Optional)</label><input type="text" id="orgName"  class="form-control" placeholder="Company or Team"></div>
+            <div class="form-group" style="flex:1;"><label class="form-label">Home Address *</label><input type="text"  id="address" class="form-control" placeholder="Complete Address"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1;">
+              <label class="form-label">Type of ID *</label>
+              <select id="idType" class="form-control">
+                <option value="National ID">National ID</option>
+                <option value="Driver's License">Driver's License</option>
+                <option value="Passport">Passport</option>
+                <option value="Company/School ID">Company/School ID</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:1;"><label class="form-label">ID Number *</label><input type="text" id="idNumber" class="form-control" placeholder="ID Number"></div>
+          </div>
+
+          <hr style="border:0; border-top:1px solid #e2e8f0; margin:20px 0;">
+
+          <!-- Booking Slots -->
+          <div id="batchBlocksWrapper">
+            <!-- First slot rendered by JS on load -->
+          </div>
+
+          <button type="button" class="submit-btn" style="background:#f1f5f9; color:var(--text-main); margin-bottom:20px; box-shadow:none; border:1px solid #cbd5e1;" onclick="addBatchBlock()">
+            + Add Another Date/Slot
+          </button>
+
+          <button type="button" class="submit-btn" id="quoteBtn" onclick="showQuoteModal()">See Total &amp; Reserve</button>
+        </div>
+
+        <!-- Success / Countdown -->
+        <div id="successBox" class="alert-box card">
+          <h2 style="margin:0 0 10px;">Request Sent!</h2>
+          <p style="margin:0;">Your Request ID is: <strong id="reqIdLabel"></strong></p>
+
+          <div style="background:#fef08a; border:1px solid #fde047; padding:20px; margin-top:20px; border-radius:8px; color:#991b1b;">
+            <strong style="font-size:16px; text-transform:uppercase;">⏳ Reservation Locked</strong><br>
+            Your slots have been temporarily reserved. Please proceed to the cashier and pay within:<br>
+            <span id="countdownTimer" style="font-size:36px; font-weight:800; display:block; margin-top:5px; letter-spacing:2px;">20:00</span>
+          </div>
+          <p style="margin:15px 0 0; font-size:13px; color:#065f46;">
+            If payment is not received before the timer runs out, your slot will be automatically released to the public.
+          </p>
+        </div>
+
+      </div><!-- /.col-right -->
+    </div><!-- /.two-column-layout -->
+  </div><!-- /.container -->
+
+  <!-- ===================================================================
+       CLIENT-SIDE JAVASCRIPT
+       =================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // CONSTANTS
+    // -----------------------------------------------------------------------
+    const TIMES = [
+      '6:00 AM','7:00 AM','8:00 AM','9:00 AM','10:00 AM','11:00 AM',
+      '12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM',
+      '6:00 PM','7:00 PM','8:00 PM','9:00 PM',
+    ];
+
+    let timerInterval;
+
+    // -----------------------------------------------------------------------
+    // MODAL HELPERS
+    // -----------------------------------------------------------------------
+
+    /**
+     * Shows the custom alert/error modal.
+     * @param {string}   message  Body text
+     * @param {string}   [title]  Modal title (default "Notice")
+     * @param {string}   [icon]   Emoji icon (default "⚠️")
+     * @param {Function} [onClose] Optional callback fired when OK is clicked
+     */
+    function showErrorModal(message, title = 'Notice', icon = '⚠️', onClose = null) {
+      document.getElementById('alertTitle').innerText   = title;
+      document.getElementById('alertMessage').innerText = message;
+      document.getElementById('alertIcon').innerText    = icon;
+      document.getElementById('customAlert').style.display = 'flex';
+
+      document.getElementById('alertOkBtn').onclick = () => {
+        document.getElementById('customAlert').style.display = 'none';
+        if (onClose) onClose();
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // TIME UTILITIES
+    // -----------------------------------------------------------------------
+
+    /** Converts "h:mm AM/PM" to a decimal hour number. */
+    function parseTimeToNumber(timeStr) {
+      if (!timeStr) return null;
+      const parts = String(timeStr).split(' ');
+      if (parts.length < 2) return null;
+      const tp   = parts[0].split(':');
+      let hours  = parseInt(tp[0]) || 0;
+      const ampm = parts[1].toUpperCase();
+      if (ampm === 'PM' && hours !== 12) hours += 12;
+      if (ampm === 'AM' && hours === 12) hours  = 0;
+      return hours + (parseInt(tp[1]) || 0) / 60;
+    }
+
+    // -----------------------------------------------------------------------
+    // LIVE SCHEDULE GRID
+    // -----------------------------------------------------------------------
+
+    function loadDashboardData() {
+      const date = document.getElementById('checkDate').value;
+      if (!date) return;
+      document.getElementById('loadingMsg').style.display = 'block';
+      google.script.run.withSuccessHandler(renderDashboard).getBookingsForDate(date);
+    }
+
+    function renderDashboard(sessions) {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '<div></div><div class="header-cell">COURT 1</div><div class="header-cell">COURT 2</div><div class="header-cell">COURT 3</div>';
+
+      TIMES.forEach((time, idx) => {
+        const slotNum  = parseTimeToNumber(time);
+        const nextTime = TIMES[idx + 1] || '10:00 PM';
+
+        const tDiv = document.createElement('div');
+        tDiv.className = 'time-cell';
+        tDiv.innerText = `${time} – ${nextTime}`;
+        grid.appendChild(tDiv);
+
+        ['Court 1', 'Court 2', 'Court 3'].forEach(court => {
+          let status = 'AVAILABLE';
+
+          for (const s of (sessions || [])) {
+            if (s.court !== court && s.court !== 'Whole Gym') continue;
+            const sN = parseTimeToNumber(s.startTime);
+            const eN = parseTimeToNumber(s.endTime);
+            if (sN !== null && eN !== null && slotNum >= sN && slotNum < eN) {
+              status = s.type === 'PENDING' ? 'RESERVED' : 'BOOKED';
+              break;
+            }
+          }
+
+          const cDiv = document.createElement('div');
+          if      (status === 'BOOKED')    { cDiv.className = 'status-btn booked';    cDiv.innerText = 'TAKEN'; }
+          else if (status === 'RESERVED')  { cDiv.className = 'status-btn reserved';  cDiv.innerText = 'RESERVED'; }
+          else                             { cDiv.className = 'status-btn available'; cDiv.innerText = 'OPEN'; }
+          grid.appendChild(cDiv);
+        });
+      });
+
+      document.getElementById('loadingMsg').style.display = 'none';
+    }
+
+    // -----------------------------------------------------------------------
+    // BOOKING SLOTS
+    // -----------------------------------------------------------------------
+
+    function populateTimeDropdowns(block) {
+      const startSel = block.querySelector('.event-start');
+      const endSel   = block.querySelector('.event-end');
+      TIMES.forEach(t => { startSel.appendChild(new Option(t, t)); endSel.appendChild(new Option(t, t)); });
+      endSel.appendChild(new Option('10:00 PM', '10:00 PM'));
+    }
+
+    /**
+     * Updates the court dropdown options when the sport/package changes.
+     * Enforces court restrictions and disables the selector when appropriate.
+     */
+    function handleSportChange(sel) {
+      if (!sel) return;
+      const block    = sel.closest('.batch-block');
+      const courtSel = block.querySelector('.event-court');
+      const sport    = sel.value;
+      const prev     = courtSel.value;
+
+      courtSel.innerHTML = '';
+      let allowed = [];
+      if (sport === 'Volleyball')  allowed = ['Court 1', 'Court 3'];
+      else if (sport === 'Badminton')  allowed = ['Court 2'];
+      else if (sport === 'Package A')  allowed = ['Whole Gym'];
+      else                             allowed = ['Court 1', 'Court 2', 'Court 3'];
+
+      allowed.forEach(c => courtSel.appendChild(new Option(c, c)));
+      courtSel.value    = allowed.includes(prev) ? prev : allowed[0];
+      courtSel.disabled = (sport === 'Package A' || sport === 'Package B');
+      if (sport === 'Package B') courtSel.value = 'Court 1';
+    }
+
+    /** Appends a new booking slot block to the form. */
+    function addBatchBlock() {
+      const div = document.createElement('div');
+      div.className = 'batch-block';
+      div.innerHTML = `
+        <button type="button" class="remove-btn" onclick="this.parentElement.remove();">✕ Remove</button>
+        <div class="form-group">
+          <label class="form-label">Date of Event</label>
+          <input type="date" class="form-control event-date">
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Sport / Package</label>
+            <select class="form-control event-sport" onchange="handleSportChange(this)">
+              <option value="Basketball">Basketball</option>
+              <option value="Volleyball">Volleyball</option>
+              <option value="Badminton">Badminton</option>
+              <option value="Pickleball">Pickleball</option>
+              <option value="Package A">Package A</option>
+              <option value="Package B">Package B</option>
+              <option value="Package C">Package C</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Select Facility</label>
+            <select class="form-control event-court">
+              <option value="Court 1">Court 1</option>
+              <option value="Court 2">Court 2</option>
+              <option value="Court 3">Court 3</option>
+              <option value="Whole Gym" style="display:none;">Whole Gym</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div class="form-group" style="flex:1;"><label class="form-label">Time Started</label><select class="form-control event-start"><option value="" disabled selected>Select start…</option></select></div>
+          <div class="form-group" style="flex:1;"><label class="form-label">Time Ended</label><select class="form-control event-end"><option value="" disabled selected>Select end…</option></select></div>
+        </div>`;
+
+      document.getElementById('batchBlocksWrapper').appendChild(div);
+      populateTimeDropdowns(div);
+      handleSportChange(div.querySelector('.event-sport'));
+    }
+
+    // -----------------------------------------------------------------------
+    // QUOTE MODAL
+    // -----------------------------------------------------------------------
+
+    function showQuoteModal() {
+      const fullName     = document.getElementById('fullName').value;
+      const emailAddress = document.getElementById('emailAddress').value;
+
+      if (!fullName || !emailAddress) {
+        showErrorModal('Please provide your Full Name and Email Address before checking the total.');
+        return;
+      }
+
+      let totalBase    = 0;
+      let isInvalid    = false;
+      let isTooSoon    = false;
+      let hasValid     = false;
+      let slotsHtml    = '';
+      const now        = new Date();
+
+      document.querySelectorAll('.batch-block').forEach(block => {
+        const dateVal  = block.querySelector('.event-date').value;
+        const startStr = block.querySelector('.event-start').value;
+        const endStr   = block.querySelector('.event-end').value;
+        const sport    = block.querySelector('.event-sport').value;
+        const court    = block.querySelector('.event-court').value;
+
+        if (!dateVal || !startStr || !endStr) return;
+        hasValid = true;
+
+        const start = parseTimeToNumber(startStr);
+        const end   = parseTimeToNumber(endStr);
+
+        if (end <= start) { isInvalid = true; return; }
+
+        // Enforce 3-hour advance booking rule
+        const [year, month, day] = dateVal.split('-');
+        const startHour = Math.floor(start);
+        const startMin  = Math.round((start - startHour) * 60);
+        const bookingStart = new Date(year, month - 1, day, startHour, startMin, 0);
+        const diffHours    = (bookingStart - now) / (1000 * 60 * 60);
+        if (diffHours < 3) { isTooSoon = true; }
+
+        const hours  = end - start;
+        const dayH   = Math.max(0, Math.min(end, 17) - Math.max(start, 6));
+        const nightH = Math.max(0, Math.min(end, 22) - Math.max(start, 17));
+
+        let dayRate = 450; let nightRate = 550;
+        if (sport === 'Package A') { dayRate = 1500; nightRate = 2500; }
+        else if (sport === 'Package B') { dayRate = 600;  nightRate = 700; }
+        else if (sport === 'Package C') { dayRate = 550;  nightRate = 650; }
+
+        totalBase += dayH * dayRate + nightH * nightRate;
+        slotsHtml += `
+          <div style="margin-bottom:8px; border-bottom:1px solid #cbd5e1; padding-bottom:5px;">
+            <strong>${dateVal}</strong> | ${court} (${sport})<br>
+            <span style="color:#64748b;">${startStr} to ${endStr} (${hours} hrs)</span>
+          </div>`;
+      });
+
+      if (!hasValid)    { showErrorModal('Please completely fill out at least one booking slot with Date and Times.'); return; }
+      if (isInvalid)    { showErrorModal('Time Error: Make sure your Start Time is before your End Time.'); return; }
+      if (isTooSoon)    { showErrorModal('Advance Booking Required: You must book at least 3 hours in advance. Please select a later time or a different date.', 'Booking Too Soon', '⏳'); return; }
+
+      document.getElementById('quoteDetails').innerHTML = slotsHtml;
+      document.getElementById('quoteTotal').innerText   = totalBase.toFixed(2);
+      document.getElementById('quoteModal').style.display = 'flex';
+    }
+
+    // -----------------------------------------------------------------------
+    // FORM SUBMISSION
+    // -----------------------------------------------------------------------
+
+    function submitRequest() {
+      const btn = document.getElementById('payCashierBtn');
+      btn.innerText = 'Generating Request…'; btn.disabled = true;
+
+      const dates = [], courts = [], sports = [], timeStarts = [], timeEnds = [];
+
+      document.querySelectorAll('.batch-block').forEach(block => {
+        const dateVal  = block.querySelector('.event-date').value;
+        const startStr = block.querySelector('.event-start').value;
+        const endStr   = block.querySelector('.event-end').value;
+        if (!dateVal || !startStr || !endStr) return;
+
+        dates.push(dateVal);
+        courts.push(block.querySelector('.event-court').value);
+        sports.push(block.querySelector('.event-sport').value);
+        timeStarts.push(startStr);
+        timeEnds.push(endStr);
+      });
+
+      const payload = {
+        fullName:     document.getElementById('fullName').value,
+        organization: document.getElementById('orgName').value,
+        emailAddress: document.getElementById('emailAddress').value,
+        address:      document.getElementById('address').value,
+        idType:       document.getElementById('idType').value,
+        idNumber:     document.getElementById('idNumber').value,
+        dateOfEvent:  dates,
+        court:        courts,
+        sportType:    sports,
+        timeStarted:  timeStarts,
+        timeEnded:    timeEnds,
+        paymentMode:  'Cash',
+        transactionRef: '',
+      };
+
+      google.script.run
+        .withSuccessHandler(reqID => {
+          document.getElementById('quoteModal').style.display = 'none';
+          document.getElementById('formCard').style.display   = 'none';
+          document.getElementById('reqIdLabel').innerText     = reqID;
+          document.getElementById('successBox').style.display = 'block';
+          startCountdown();
+        })
+        .withFailureHandler(err => {
+          showErrorModal('Error: ' + err.message, 'Booking Failed', '❌');
+          btn.innerText = 'Pay at the Cashier (Reserve Slot)'; btn.disabled = false;
+        })
+        .submitPublicRequest(payload);
+    }
+
+    // -----------------------------------------------------------------------
+    // COUNTDOWN TIMER
+    // -----------------------------------------------------------------------
+
+    /** Starts a 20-minute countdown. Reloads the page on expiry. */
+    function startCountdown() {
+      let time      = 20 * 60; // seconds
+      const display = document.getElementById('countdownTimer');
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const minutes = String(Math.floor(time / 60)).padStart(2, '0');
+        const seconds = String(time % 60).padStart(2, '0');
+        display.textContent = `${minutes}:${seconds}`;
+
+        if (--time < 0) {
+          clearInterval(timerInterval);
+          display.textContent  = 'EXPIRED';
+          display.style.color  = 'red';
+          showErrorModal(
+            'Your 20-minute reservation window has expired. Please submit a new request if you still wish to book.',
+            'Session Expired',
+            '⏱️',
+            () => window.location.reload()
+          );
+        }
+      }, 1000);
+    }
+
+    // -----------------------------------------------------------------------
+    // INIT
+    // -----------------------------------------------------------------------
+
+    window.onload = function () {
+      document.getElementById('checkDate').valueAsDate = new Date();
+
+      // Render the first slot block
+      addBatchBlock();
+
+      // Load today's availability
+      document.getElementById('loadingMsg').style.display = 'block';
+      loadDashboardData();
+    };
+  </script>
+</body>
+</html>
